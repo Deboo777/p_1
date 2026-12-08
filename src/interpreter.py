@@ -91,8 +91,7 @@ def fetch_commands(code_memory: bytes) -> List[Dict[str, int]]:
     return instructions
 
 
-def execute_instruction(instr: Dict[str, int], 
-                        data_memory: List[int]) -> None:
+def execute_instruction(instr: Dict[str, int], data_memory: List[int]) -> None:
     """Выполняет одну инструкцию над памятью данных УВМ."""
     opcode = instr["A"]
 
@@ -104,7 +103,11 @@ def execute_instruction(instr: Dict[str, int],
     elif opcode == OPCODE_WRITE:
         data_memory[instr["C"]] = data_memory[instr["B"]]
     elif opcode == OPCODE_LT:
-        raise NotImplementedError("Команда '<' будет реализована на Этапе 4")
+        first_addr = data_memory[instr["B"]]
+        first_val = data_memory[first_addr]
+        second_val = data_memory[instr["D"]]
+        result_addr = data_memory[instr["C"]]
+        data_memory[result_addr] = int(first_val < second_val)
 
 
 def run_vm(code_memory: bytes) -> List[int]:

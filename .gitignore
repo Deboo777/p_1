@@ -8,5 +8,6 @@ __pycache__/
 *.pyo
 *.py[cod]
 *.bin
+dump.json
 .vscode/
 .idea/

@@ -1,3 +1,5 @@
+"""Ассемблер для учебной виртуальной машины (УВМ), вариант №20."""
+
 import argparse
 from pathlib import Path
 from typing import Dict, List
@@ -9,6 +11,19 @@ OPCODE_LT = 206
 
 ARGS_THREE_FIELDS = 2
 ARGS_FOUR_FIELDS = 3
+
+SIZE_LOAD = 6
+SIZE_READ = 5
+SIZE_WRITE = 4
+SIZE_LT = 6
+
+SHIFT_B = 8
+SHIFT_LOAD_C = 33
+SHIFT_READ_C = 20
+SHIFT_READ_D = 27
+SHIFT_WRITE_C = 20
+SHIFT_LT_C = 20
+SHIFT_LT_D = 32
 
 OPCODES: Dict[str, tuple[int, int]] = {
     "LOAD": (OPCODE_LOAD, ARGS_THREE_FIELDS),
@@ -47,7 +62,7 @@ def parse_line(line: str, line_num: int) -> Dict[str, int] | None:
     return instruction
 
 
-def assemble(source_text: str) -> List[Dict[str, int]]:
+def assemble_to_ir(source_text: str) -> List[Dict[str, int]]:
     """Транслирует текст программы в список промежуточных инструкций."""
     ir_program: List[Dict[str, int]] = []
     for line_num, line in enumerate(source_text.splitlines(), start=1):
@@ -57,19 +72,56 @@ def assemble(source_text: str) -> List[Dict[str, int]]:
     return ir_program
 
 
-def format_ir(ir_program: List[Dict[str, int]]) -> str:
-    """Форматирует промежуточное представление для режима тестирования."""
+def encode_instruction(instr: Dict[str, int]) -> bytes:
+    """Кодирует одну промежуточную инструкцию в машинный код (байты)."""
+    opcode = instr["A"]
+    if opcode == OPCODE_LOAD:
+        val = opcode | (instr["B"] << SHIFT_B) | (instr["C"] << SHIFT_LOAD_C)
+        return val.to_bytes(SIZE_LOAD, byteorder="little")
+
+    if opcode == OPCODE_READ:
+        val = (
+            opcode
+            | (instr["B"] << SHIFT_B)
+            | (instr["C"] << SHIFT_READ_C)
+            | (instr["D"] << SHIFT_READ_D)
+        )
+        return val.to_bytes(SIZE_READ, byteorder="little")
+
+    if opcode == OPCODE_WRITE:
+        val = opcode | (instr["B"] << SHIFT_B) | (instr["C"] << SHIFT_WRITE_C)
+        return val.to_bytes(SIZE_WRITE, byteorder="little")
+
+    if opcode == OPCODE_LT:
+        val = (
+            opcode
+            | (instr["B"] << SHIFT_B)
+            | (instr["C"] << SHIFT_LT_C)
+            | (instr["D"] << SHIFT_LT_D)
+        )
+        return val.to_bytes(SIZE_LT, byteorder="little")
+
+    raise ValueError(f"Неизвестный код операции: {opcode}")
+
+
+def encode_program(ir_program: List[Dict[str, int]]) -> List[bytes]:
+    """Преобразует программу из промежуточного представления в машинный код."""
+    return [encode_instruction(instr) for instr in ir_program]
+
+
+def format_bytes(encoded_instructions: List[bytes]) -> str:
+    """Форматирует машинный код для вывода в режиме тестирования."""
     lines = []
-    for instr in ir_program:
-        fields = ", ".join(f"{key}={val}" for key, val in instr.items())
-        lines.append(f"({fields})")
+    for cmd_bytes in encoded_instructions:
+        hex_str = ", ".join(f"0x{byte:02X}" for byte in cmd_bytes)
+        lines.append(hex_str)
     return "\n".join(lines)
 
 
 def parse_cli_args() -> argparse.Namespace:
     """Разбирает аргументы командной строки."""
     parser = argparse.ArgumentParser(
-        description="Ассемблер УВМ (Этап 1: промежуточное представление)"
+        description="Ассемблер УВМ (Этап 2: генерация машинного кода)"
     )
     parser.add_argument(
         "input_path", type=Path, help="Путь к исходному файлу (.asm)"
@@ -80,7 +132,7 @@ def parse_cli_args() -> argparse.Namespace:
     parser.add_argument(
         "--test",
         action="store_true",
-        help="Режим тестирования (вывод полей и значений)",
+        help="Режим тестирования (вывод байтов на экран)",
     )
     return parser.parse_args()
 
@@ -89,12 +141,16 @@ def main() -> None:
     """Точка входа CLI-приложения ассемблера."""
     args = parse_cli_args()
     source_code = args.input_path.read_text(encoding="utf-8")
-    ir_program = assemble(source_code)
+    ir_program = assemble_to_ir(source_code)
+    encoded_commands = encode_program(ir_program)
+
+    binary_data = b"".join(encoded_commands)
+    args.output_path.write_bytes(binary_data)
+
+    print(f"Ассемблировано команд: {len(encoded_commands)}")
 
     if args.test:
-        print(format_ir(ir_program))
-
-    args.output_path.write_bytes(b"")
+        print(format_bytes(encoded_commands))
 
 
 if __name__ == "__main__":

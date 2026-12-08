@@ -1,5 +1,3 @@
-"""Ассемблер для учебной виртуальной машины (УВМ), вариант №20."""
-
 import argparse
 from pathlib import Path
 from typing import Dict, List
